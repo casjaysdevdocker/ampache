@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # shellcheck shell=sh
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202605051306-git
+##@Version           :  202612301246-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -11,7 +11,6 @@
 # @@File             :  copy
 # @@Description      :  copies a file and shows progress
 # @@Changelog        :  Refactored for self-contained operation
-# @@TODO             :  Better documentation
 # @@Other            :
 # @@Resource         :
 # @@Terminal App     :  no

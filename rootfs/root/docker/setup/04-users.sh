@@ -5,7 +5,9 @@
 # normally create their service users, but we ensure here.
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 set -o pipefail
-[ "$DEBUGGER" = "on" ] && echo "Enabling debugging" && set -x$DEBUGGER_OPTIONS
+# shellcheck disable=SC1091
+. /usr/local/etc/docker/functions/entrypoint.sh
+__is_true "${DEBUGGER:-}" && echo "Enabling debugging" && set -x"${DEBUGGER_OPTIONS:-}"
 
 exitCode=0
 

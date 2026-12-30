@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202612300802-git
+##@Version           :  202612301246-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  jason@casjaysdev.pro
 # @@License          :  WTFPL
@@ -17,14 +17,16 @@
 # @@sudo/root        :  no
 # @@Template         :  other/start-service
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-# shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
+# shellcheck disable=SC1001,SC1003,SC1090,SC1091,SC2001,SC2003,SC2016,SC2031,SC2034,SC2086,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 set -eo pipefail
+# shellcheck disable=SC1091
+. /usr/local/etc/docker/functions/entrypoint.sh
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # run trap command on exit
 trap '__trap_err_handler' ERR
-trap 'retVal=$?;if [ "$SERVICE_IS_RUNNING" != "yes" ] && [ -f "$SERVICE_PID_FILE" ]; then rm -Rf "$SERVICE_PID_FILE"; fi;exit $retVal' SIGINT SIGTERM
-trap 'retVal=$?;if [ "$SERVICE_IS_RUNNING" != "yes" ] && [ -f "$SERVICE_PID_FILE" ]; then rm -Rf "$SERVICE_PID_FILE"; fi;exit $retVal' SIGPWR 2>/dev/null || true
+trap 'retVal=$?;if ! __is_true "$SERVICE_IS_RUNNING" && [ -f "$SERVICE_PID_FILE" ]; then rm -Rf "$SERVICE_PID_FILE"; fi;exit $retVal' SIGINT SIGTERM
+trap 'retVal=$?;if ! __is_true "$SERVICE_IS_RUNNING" && [ -f "$SERVICE_PID_FILE" ]; then rm -Rf "$SERVICE_PID_FILE"; fi;exit $retVal' SIGPWR 2>/dev/null || true
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # ERR trap handler - smart about critical vs non-critical errors
 __trap_err_handler() {
@@ -41,7 +43,7 @@ __trap_err_handler() {
     return 0
   fi
   # Critical error - but only fail if service hasn't started yet
-  if [ "$SERVICE_IS_RUNNING" != "yes" ]; then
+  if ! __is_true "$SERVICE_IS_RUNNING"; then
     echo "❌ Critical error (exit $retVal): $command" >&2
     # the monitor must not report this stop as a successful one
     : >/run/.service_failed
@@ -50,7 +52,7 @@ __trap_err_handler() {
   return 0
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-VERSION="202612300802-git"
+VERSION="202612301246-git"
 SCRIPT_FILE="$0"
 SERVICE_NAME="ampache"
 SCRIPT_NAME="${SCRIPT_FILE##*/}"
@@ -70,7 +72,7 @@ __script_exit() {
 # Exit if service is disabled
 _service_enabled="${AMPACHE_ENABLED:-$AMPACHE_APPNAME_ENABLED}"
 if [ -n "$_service_enabled" ]; then
-  if [ "$_service_enabled" != "yes" ]; then
+  if ! __is_true "$_service_enabled"; then
     export SERVICE_DISABLED="$SERVICE_NAME"
     return 0 2>/dev/null || exit 0
   fi
@@ -78,7 +80,7 @@ fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # setup debugging - https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html
 [ -f "/config/.debug" ] && [ -z "$DEBUGGER_OPTIONS" ] && export DEBUGGER_OPTIONS="$(<"/config/.debug")" || DEBUGGER_OPTIONS="${DEBUGGER_OPTIONS:-}"
-if [ "$DEBUGGER" = "on" ] || [ -f "/config/.debug" ]; then
+if __is_true "$DEBUGGER" || [ -f "/config/.debug" ]; then
   echo "Enabling debugging"
   [ -n "$DEBUGGER_OPTIONS" ] && set -"$DEBUGGER_OPTIONS"
   export DEBUGGER="on"
@@ -118,7 +120,7 @@ if [ -n "$SERVICE_NAME" ] && [ -f "/run/init.d/$SERVICE_NAME.pid" ]; then
   old_pid=$(<"/run/init.d/$SERVICE_NAME.pid") 2>/dev/null
   if [ -n "$old_pid" ] && ! kill -0 "$old_pid" 2>/dev/null; then
     rm -f "/run/init.d/$SERVICE_NAME.pid"
-    [ "$DEBUGGER" = "on" ] && echo "Removed stale PID file for $SERVICE_NAME"
+    __is_true "$DEBUGGER" && echo "Removed stale PID file for $SERVICE_NAME"
   fi
 fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -135,7 +137,7 @@ __execute_prerun_local() {
   local app_config="/usr/local/share/ampache/config/ampache.cfg.php"
   local persistent_config="/config/ampache/ampache.cfg.php"
   mkdir -p "/run/apache2" "/run/php-fpm" "/tmp/php-sessions" "/data/logs/apache2" "/data/logs/php-fpm" "/data/ampache"
-  __init_service_conf "/config/php84" "/etc/php84"
+  __init_service_conf "/config/php85" "/etc/php85"
   mkdir -p "/config/ampache" "/usr/local/share/ampache/config"
   if [ -f "$app_config" ] && [ ! -L "$app_config" ] && [ ! -f "$persistent_config" ]; then
     cp -p "$app_config" "$persistent_config"
@@ -158,7 +160,7 @@ __run_pre_execute_checks_local() {
 }
 
 __update_conf_files_local() {
-  __replace "REPLACE_TZ" "${TZ:-UTC}" "/etc/php84/php.ini"
+  __replace "REPLACE_TZ" "${TZ:-UTC}" "/etc/php85/php.ini"
 }
 
 
@@ -292,7 +294,7 @@ APPLICATION_FILES="$LOG_DIR/$SERVICE_NAME.log"
 APPLICATION_DIRS="$ETC_DIR $CONF_DIR $DATA_DIR $LOG_DIR $TMP_DIR $RUN_DIR $VAR_DIR"
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Additional config dirs - will be Copied to /etc/$name
-ADDITIONAL_CONFIG_DIRS="/config/php84"
+ADDITIONAL_CONFIG_DIRS="/config/php85"
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # define variables that need to be loaded into the service - escape quotes - var=\"value\",other=\"test\"
 CMD_ENV=""
@@ -338,13 +340,13 @@ __run_pre_execute_checks() {
   local pre_execute_checks_MessageST="Running preexecute check for $SERVICE_NAME"
   # message to show at completion
   local pre_execute_checks_MessageEnd="Finished preexecute check for $SERVICE_NAME"
-  [ "$DEBUGGER" = "on" ] && __banner "$pre_execute_checks_MessageST"
+  __is_true "$DEBUGGER" && __banner "$pre_execute_checks_MessageST"
   # Put command to execute in parentheses
   {
     true
   }
   exitStatus=$?
-  [ "$DEBUGGER" = "on" ] && __banner "$pre_execute_checks_MessageEnd: Status $exitStatus"
+  __is_true "$DEBUGGER" && __banner "$pre_execute_checks_MessageEnd: Status $exitStatus"
 
   # show exit message
   if [ $exitStatus -ne 0 ]; then
@@ -434,10 +436,10 @@ __post_execute() {
   sleep $waitTime
   # execute commands after waiting
   (
-    [ "$DEBUGGER" = "on" ] && __banner "$postMessageST"
+    __is_true "$DEBUGGER" && __banner "$postMessageST"
     # commands to execute
     sleep 5
-    [ "$DEBUGGER" = "on" ] && __banner "$postMessageEnd: Status $retVal"
+    __is_true "$DEBUGGER" && __banner "$postMessageEnd: Status $retVal"
   ) 2>"/dev/stderr" | tee -p -a "/data/logs/init.txt" &
   # fire-and-forget: backgrounded subshell always succeeds at launch
   retVal=0
@@ -578,12 +580,12 @@ __run_start_script() {
       # show message if env exists
       if [ -n "$cmd" ]; then
         if [ -n "$SERVICE_USER" ]; then
-          [ "$DEBUGGER" = "on" ] && __log_info "Setting up $cmd to run as $SERVICE_USER"
+          __is_true "$DEBUGGER" && __log_info "Setting up $cmd to run as $SERVICE_USER"
         else
           SERVICE_USER="root"
         fi
         if [ -n "$SERVICE_PORT" ]; then
-          [ "$DEBUGGER" = "on" ] && __log_info "$name will be running on port $SERVICE_PORT"
+          __is_true "$DEBUGGER" && __log_info "$name will be running on port $SERVICE_PORT"
         else
           SERVICE_PORT=""
         fi
@@ -615,7 +617,7 @@ __run_start_script() {
         _out_redirect='>&4'
       fi
       # lets the monitor stop this service and notice when it exits
-      if [ "$SERVICE_USES_PID" != "no" ] && [ "$CONTAINER_INIT" != "yes" ]; then
+      if ! __is_false "$SERVICE_USES_PID" && ! __is_true "$CONTAINER_INIT"; then
         printf '%s' "$SERVICE_NAME" >"${SERVICE_PID_FILE%.pid}.service"
       fi
       [ -n "$SERVICE_STOP_SIGNAL" ] && printf '%s' "$SERVICE_STOP_SIGNAL" >"${SERVICE_PID_FILE%.pid}.stopsignal"
@@ -629,7 +631,7 @@ __run_start_script() {
           rm -f "$START_SCRIPT" "${START_SCRIPT}.hash"
         fi
       fi
-      if [ "$RESET_ENV" = "yes" ]; then
+      if __is_true "$RESET_ENV"; then
         # RESET_ENV=yes intentionally strips all inherited vars; only explicit vars are passed
         if [ ! -f "$START_SCRIPT" ]; then
           # Use printf %q to safely quote each env component for embedding in the script
@@ -710,7 +712,7 @@ __run_start_script() {
     if [ ! -x "$START_SCRIPT" ]; then
       chmod 755 -Rf "$START_SCRIPT"
     fi
-    if [ "$CONTAINER_INIT" != "yes" ]; then
+    if ! __is_true "$CONTAINER_INIT"; then
       # W15: launch as bash, not sh, since the generated script uses bash-specific features
       bash "$START_SCRIPT"
       runExitCode=$?
@@ -800,16 +802,16 @@ fi
 if [ -z "$SERVICE_GROUP" ]; then
   SERVICE_GROUP="${SERVICE_USER:-$RUNAS_USER}"
 fi
-if [ "$IS_WEB_SERVER" = "yes" ]; then
+if __is_true "$IS_WEB_SERVER"; then
   RESET_ENV="yes"
   __is_htdocs_mounted
 fi
-if [ "$IS_WEB_SERVER" = "yes" ] && [ -z "$SERVICE_PORT" ]; then
+if __is_true "$IS_WEB_SERVER" && [ -z "$SERVICE_PORT" ]; then
   SERVICE_PORT="80"
 fi
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # Database env
-if [ "$IS_DATABASE_SERVICE" = "yes" ] || [ "$USES_DATABASE_SERVICE" = "yes" ]; then
+if __is_true "$IS_DATABASE_SERVICE" || __is_true "$USES_DATABASE_SERVICE"; then
   RESET_ENV="no"
   DATABASE_CREATE="${ENV_DATABASE_CREATE:-$DATABASE_CREATE}"
   DATABASE_USER_NORMAL="${ENV_DATABASE_USER:-${DATABASE_USER_NORMAL:-$user_name}}"

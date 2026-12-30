@@ -1,6 +1,6 @@
 ## 👋 Welcome to ampache 🚀  
 
-A self-contained Docker image for [Ampache](https://ampache.org/), the open-source web-based music streaming server. Bundles Apache 2, PHP 8.4 via PHP-FPM, MariaDB, and Ampache itself. First run opens the Ampache web installer at `http://localhost:80/`.
+A self-contained Docker image for [Ampache](https://ampache.org/), the open-source web-based music streaming server. Bundles Apache 2, PHP 8.5 via PHP-FPM, MariaDB, and Ampache itself. First run opens the Ampache web installer at `http://localhost:80/`.
   
   
 ## Install my system scripts  
@@ -22,7 +22,6 @@ dockermgr update ampache
 mkdir -p "$HOME/docker/ampache/config" "$HOME/docker/ampache/data"
 docker run -d \
   --restart unless-stopped \
-  --privileged \
   --name ampache \
   --hostname ampache \
   -e TZ="${TZ:-America/New_York}" \
@@ -48,7 +47,6 @@ services:
     ports:
       - "80:80"
     restart: unless-stopped
-    privileged: true
 ```
   
 ## Environment variables  
@@ -77,7 +75,7 @@ the Ampache administrator account. The image healthcheck waits for HTTP to respo
 
 | Path | Purpose |
 |------|---------|
-| `/config` | All user-editable config files (Apache 2, PHP 8.4, MariaDB, Ampache) |
+| `/config` | All user-editable config files (Apache 2, PHP 8.5, MariaDB, Ampache) |
 | `/data` | MariaDB data (`/data/db/mariadb`), logs (`/data/logs/`), and media library |
 
 ## Ports  
@@ -86,6 +84,8 @@ the Ampache administrator account. The image healthcheck waits for HTTP to respo
 |------|----------|-------------|
 | `80` | HTTP | Ampache web UI and API |
 | `443` | HTTPS | Available when SSL is enabled via `/config/enable/ssl` |
+
+Mount music at `/media` (read-only is recommended) and add `/media` as an Ampache catalog.
 
 ## Get source files  
   

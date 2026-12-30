@@ -1,19 +1,42 @@
 #!/usr/bin/env bash
-# casjaysdevdocker/ampache - launches php-fpm84 (background) then httpd (foreground).
-#
-# Single command for the framework's EXEC_CMD_BIN slot.
-set -e
+# Start PHP-FPM and Apache, and stop the service if either process exits.
+set -euo pipefail
 
 mkdir -p /run/apache2 /run/php-fpm /tmp/php-sessions /data/logs/php-fpm /data/logs/apache2
-chown -Rf apache:apache /run/apache2 /run/php-fpm /tmp/php-sessions /data/logs/php-fpm /data/logs/apache2 2>/dev/null || true
+/usr/sbin/php-fpm85 --nodaemonize --fpm-config /etc/php85/php-fpm.conf \
+  >>/data/logs/php-fpm/stdout.log 2>>/data/logs/php-fpm/stderr.log &
+php_fpm_pid=$!
 
-# php-fpm: daemonize=no per our config; we put it in background here.
-if ! pgrep -x php-fpm84 >/dev/null 2>&1; then
-  /usr/sbin/php-fpm84 --fpm-config /etc/php84/php-fpm.conf >>/data/logs/php-fpm/stdout.log 2>>/data/logs/php-fpm/stderr.log &
-  # wait up to 10s for the unix socket
-  i=0
-  while [ ! -S /run/php-fpm/php-fpm.sock ] && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done
+# shellcheck disable=SC2329
+cleanup() {
+  local child_pid
+  for child_pid in "${apache_pid:-}" "$php_fpm_pid"; do
+    if [ -n "$child_pid" ] && kill -0 "$child_pid" 2>/dev/null; then
+      kill "$child_pid" 2>/dev/null || true
+    fi
+  done
+  wait 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+attempt=0
+while [ ! -S /run/php-fpm/php-fpm.sock ] && [ "$attempt" -lt 30 ]; do
+  if ! kill -0 "$php_fpm_pid" 2>/dev/null; then
+    echo "PHP-FPM exited before creating its socket" >&2
+    exit 1
+  fi
+  sleep 1
+  attempt=$((attempt + 1))
+done
+if [ ! -S /run/php-fpm/php-fpm.sock ]; then
+  echo "PHP-FPM did not create /run/php-fpm/php-fpm.sock" >&2
+  exit 1
 fi
 
-# httpd in foreground (-D FOREGROUND).
-exec /usr/sbin/httpd -D FOREGROUND -f /etc/apache2/httpd.conf
+/usr/sbin/httpd -D FOREGROUND -f /etc/apache2/httpd.conf &
+apache_pid=$!
+set +e
+wait -n "$php_fpm_pid" "$apache_pid"
+service_status=$?
+set -e
+exit "$service_status"

@@ -1,10 +1,10 @@
 # Docker image for ampache using the alpine template
 ARG IMAGE_NAME="ampache"
 ARG PHP_SERVER="ampache"
-ARG BUILD_DATE="202605131434"
+ARG BUILD_DATE="202612301246"
 ARG LANGUAGE="en_US.UTF-8"
 ARG TIMEZONE="America/New_York"
-ARG WWW_ROOT_DIR="/usr/local/share/httpd/default"
+ARG WWW_ROOT_DIR="/usr/local/share/ampache/public"
 ARG PATH="/usr/local/etc/docker/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 ARG USER="root"
@@ -12,7 +12,7 @@ ARG SHELL_OPTS="set -e -o pipefail"
 
 ARG SERVICE_PORT="80"
 ARG EXPOSE_PORTS=""
-ARG PHP_VERSION="php84"
+ARG PHP_VERSION="php85"
 ARG NODE_VERSION="system"
 ARG NODE_MANAGER="system"
 
@@ -46,7 +46,7 @@ ARG PHP_SERVER
 ARG SHELL_OPTS
 ARG PATH
 
-ARG PACK_LIST="bash tini curl wget unzip tar gzip tzdata ca-certificates pwgen mariadb mariadb-client mariadb-server-utils apache2 apache2-ctl apache2-utils apache2-ssl apache2-proxy apache2-http2 apache2-brotli apache2-icons apache2-error php84 php84-fpm php84-common php84-ctype php84-pdo php84-pdo_mysql php84-mysqli php84-mysqlnd php84-session php84-intl php84-curl php84-simplexml php84-xml php84-xmlreader php84-xmlwriter php84-dom php84-mbstring php84-iconv php84-tokenizer php84-fileinfo php84-openssl php84-phar php84-gd php84-zip php84-bz2 php84-gmp php84-exif php84-opcache php84-pecl-redis "
+ARG PACK_LIST="bash tini curl wget unzip tar gzip tzdata ca-certificates pwgen mariadb mariadb-client mariadb-server-utils apache2 apache2-ctl apache2-utils apache2-ssl apache2-proxy apache2-http2 apache2-brotli apache2-icons apache2-error php85 php85-fpm php85-common php85-ctype php85-pdo php85-pdo_mysql php85-mysqli php85-mysqlnd php85-session php85-intl php85-curl php85-simplexml php85-xml php85-xmlreader php85-xmlwriter php85-dom php85-mbstring php85-iconv php85-tokenizer php85-fileinfo php85-openssl php85-phar php85-gd php85-zip php85-bz2 php85-gmp php85-exif php85-pecl-redis "
 
 ENV ENV=~/.profile
 ENV SHELL="/bin/sh"
