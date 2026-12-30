@@ -54,7 +54,7 @@ Wipe-and-replace at build time (per template §4). All paths under `rootfs/tmp/e
 
 ## /config/<svc>/ layout (user-editable)
 
-The framework's `__initialize_system_etc` symlinks every file under `/config/<svc>/` back to its `/etc/<svc>/` peer. So our `/config/` seed (via `template-files/config/`) mirrors `/etc/` with the same paths:
+At runtime, each service initializes its persistent `/config/<svc>/` tree from its packaged `/etc/<svc>/` files on first start, then links user-editable config files back to `/etc/` using `__initialize_system_etc`. Ampache config is persisted separately under `/config/ampache/`.
 
 - `/config/apache2/httpd.conf` -> symlinked to `/etc/apache2/httpd.conf`
 - `/config/apache2/conf.d/ampache.conf` -> symlinked to `/etc/apache2/conf.d/ampache.conf`
@@ -68,7 +68,7 @@ The framework's `__initialize_system_etc` symlinks every file under `/config/<sv
 - `/config/secure/auth/{root,user}/{ampache,mariadb}_{name,pass}` -> generated/used by the framework
 - `/config/env/{ampache,mariadb}.sh` -> per-service env overrides
 
-ADDITIONAL_CONFIG_DIRS for ampache will be `/config/apache2 /config/php84 /config/my.cnf.d /config/ampache` so each one runs through `__initialize_system_etc`.
+`99-ampache.sh` sets `CONF_DIR=/config/apache2` and `ADDITIONAL_CONFIG_DIRS=/config/php84`; MariaDB owns `/config/my.cnf.d`. The Ampache application config at `/config/ampache/` is linked by app-specific lifecycle hooks, not treated as an `/etc/` tree.
 
 ## init.d/99-ampache.sh (and 09-mariadb.sh)
 
@@ -123,7 +123,7 @@ Replace the current placeholder content (which only `mkdir`s and creates an empt
    ```sh
    mkdir -p /run/apache2 /run/php-fpm /run/mysqld /var/log/apache2 /tmp/php-sessions
    ```
-4. Stage seed `template-files/config/ampache/` with an empty `.gitkeep` so `__initialize_config_dir` creates `/config/ampache/` on first run (the real `ampache.cfg.php` is written by install.php).
+4. The runtime service hook creates `/config/ampache/` and links the installer-generated `ampache.cfg.php` there so it persists across container recreation.
 
 ## 04-users.sh additions
 

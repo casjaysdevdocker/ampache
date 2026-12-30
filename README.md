@@ -19,39 +19,36 @@ dockermgr update ampache
 ## Install and run container
   
 ```shell
-dockerHome="/srv/$USER/docker/casjaysdevdocker/ampache/ampache/latest/rootfs"
-mkdir -p "/srv/$USER/docker/ampache/rootfs"
-git clone "https://github.com/dockermgr/ampache" "$HOME/.local/share/CasjaysDev/dockermgr/ampache"
-cp -Rfva "$HOME/.local/share/CasjaysDev/dockermgr/ampache/rootfs/." "$dockerHome/"
+mkdir -p "$HOME/docker/ampache/config" "$HOME/docker/ampache/data"
 docker run -d \
---restart always \
---privileged \
---name casjaysdevdocker-ampache-latest \
---hostname ampache \
--e TZ=${TIMEZONE:-America/New_York} \
--v "$dockerHome/data:/data:z" \
--v "$dockerHome/config:/config:z" \
--p 80:80 \
-casjaysdevdocker/ampache:latest
+  --restart unless-stopped \
+  --privileged \
+  --name ampache \
+  --hostname ampache \
+  -e TZ="${TZ:-America/New_York}" \
+  -v "$HOME/docker/ampache/config:/config" \
+  -v "$HOME/docker/ampache/data:/data" \
+  -p 80:80 \
+  casjaysdevdocker/ampache:latest
 ```
   
 ## via docker-compose  
   
 ```yaml
-version: "2"
 services:
-  ProjectName:
-    image: casjaysdevdocker/ampache
-    container_name: casjaysdevdocker-ampache
+  ampache:
+    image: casjaysdevdocker/ampache:latest
+    container_name: ampache
+    hostname: ampache
     environment:
-      - TZ=America/New_York
-      - HOSTNAME=ampache
+      TZ: America/New_York
     volumes:
-      - "/srv/$USER/docker/casjaysdevdocker/ampache/ampache/latest/rootfs/data:/data:z"
-      - "/srv/$USER/docker/casjaysdevdocker/ampache/ampache/latest/rootfs/config:/config:z"
+      - ./ampache/data:/data
+      - ./ampache/config:/config
     ports:
-      - 80:80
-    restart: always
+      - "80:80"
+    restart: unless-stopped
+    privileged: true
 ```
   
 ## Environment variables  
@@ -67,7 +64,14 @@ services:
 | `HOSTNAME` | `ampache` | Container hostname used in Apache vhost |
 | `DEBUGGER` | _(unset)_ | Set to `on` to enable bash `set -x` debugging |
 
-Passwords generated on first run are saved to `/config/secure/auth/`.
+Passwords generated on first run are saved to `/config/secure/auth/` and reused on restart.
+
+## First run
+
+Open `http://localhost/`; Ampache redirects to its web installer. The MariaDB
+`ampache` database and user are created automatically. The generated user password
+is stored in `/config/secure/auth/user/mariadb_pass`. Complete the installer to create
+the Ampache administrator account. The image healthcheck waits for HTTP to respond.
   
 ## Volumes  
 

@@ -21,12 +21,12 @@ All packages come from Alpine's `apk` package manager. Key groups:
 
 | Script | Role |
 |--------|------|
-| `00-init.sh` | Clears `template-files/{data,config,defaults}` staging dirs |
+| `00-init.sh` | Initializes the build stage |
 | `01-system.sh` | Stub (Alpine repos are already configured by the base image) |
 | `02-packages.sh` | Stub (no post-install compile steps; prebuilt Ampache zip needs no composer/npm) |
-| `03-files.sh` | Auto-installs `rootfs/tmp/etc/*` → `/etc/*` and stages copies under `template-files/config/` |
+| `03-files.sh` | Installs packaged config from `rootfs/tmp/etc/*` into `/etc/*` at build time |
 | `04-users.sh` | Defensive creation of `apache:apache` and `mysql:mysql` system accounts |
-| `05-custom.sh` | **Core setup**: wipes distro defaults under `/etc/{apache2,php84,my.cnf.d}/*`, copies our optimized configs from `/tmp/etc/`, then downloads and unpacks the Ampache prebuilt zip to `/usr/local/share/ampache/` |
+| `05-custom.sh` | **Core setup**: wipes distro defaults under `/etc/{apache2,php84,my.cnf.d}/*` while preserving packaged PHP extension configs, copies our optimized configs from `/tmp/etc/`, then downloads and unpacks the Ampache prebuilt zip to `/usr/local/share/ampache/` |
 | `06-post.sh` | Stub |
 | `07-cleanup.sh` | Stub |
 
@@ -37,7 +37,7 @@ All packages come from Alpine's `apk` package manager. Key groups:
 1. Preserve `apache2/mime.types` and `apache2/magic` (not shipped in our `rootfs/tmp/etc/apache2/`)
 2. `rm -Rf /etc/{apache2,php84,my.cnf.d}/*`
 3. `cp -Rf /tmp/etc/{apache2,php84,my.cnf.d}/. /etc/{apache2,php84,my.cnf.d}/`
-4. Copy resulting `/etc/` trees to `template-files/config/` for runtime seeding
+4. Each service seeds its persistent `/config/` tree from the packaged `/etc/` files on first start.
 
 ## Runtime init.d scripts
 
@@ -47,19 +47,18 @@ Two init.d scripts run in numeric order:
 - `SERVICE_NAME="mariadb"`, `EXEC_CMD_BIN='mariadbd'`
 - Runs as `mysql:mysql`; datadir `/data/db/mariadb`; socket `/run/mysqld/mysqld.sock`
 - `IS_DATABASE_SERVICE="yes"`, `DATABASE_SERVICE_TYPE="mariadb"`
-- `__run_pre_execute_checks`: initializes the datadir with `mariadb-install-db` if `ibdata1` is missing
-- `__post_execute`: waits for the socket, then creates the `ampache` database, `ampache` user (random password), grants privileges, and sets the root password
+- `__run_pre_execute_checks_local`: initializes an empty datadir with `mariadb-install-db`
+- `__post_execute_local`: waits for the socket, creates the `ampache` database and user, grants privileges, and configures the root password
 
 ### `99-ampache.sh`
 - `SERVICE_NAME="ampache"`, `EXEC_CMD_BIN='/usr/local/etc/docker/bin/start-ampache'`
 - `IS_WEB_SERVER="yes"`, `USES_DATABASE_SERVICE="yes"`, `DATABASE_SERVICE_TYPE="mariadb"`
 - `SERVICE_USER="apache"`, `SERVICE_GROUP="apache"`
 - `WWW_ROOT_DIR="/usr/local/share/ampache/public"`, `ETC_DIR="/etc/apache2"`, `CONF_DIR="/config/apache2"`
-- `ADDITIONAL_CONFIG_DIRS="/config/php84 /config/ampache"`
-- `__execute_prerun`: creates runtime dirs (`/run/apache2 /run/php-fpm /tmp/php-sessions /data/logs/{apache2,php-fpm}`), chowns them to `apache:apache`; symlinks `ampache.cfg.php` between `/usr/local/share/ampache/config/` and `/config/ampache/` once install.php writes it
-- `__run_pre_execute_checks`: waits up to 30 s for the MariaDB socket; validates `httpd -t` apache config syntax
-- `__update_conf_files`: replaces the `REPLACE_TZ` token in `/etc/php84/php.ini` with `$TZ`
-- `__post_execute`: mirrors `ampache.cfg.php` out to `/config/ampache/` and creates the symlink if install.php has written it
+- `ADDITIONAL_CONFIG_DIRS="/config/php84"`; MariaDB seeds `/config/my.cnf.d` as its primary config directory.
+- `__execute_prerun_local`: creates runtime dirs (`/run/apache2 /run/php-fpm /tmp/php-sessions /data/logs/{apache2,php-fpm}`), chowns them to `apache:apache`; symlinks `ampache.cfg.php` between `/usr/local/share/ampache/config/` and `/config/ampache/` once install.php writes it
+- `__run_pre_execute_checks_local`: waits up to 30 s for the MariaDB socket; validates `httpd -t` apache config syntax
+- `__update_conf_files_local`: replaces the `REPLACE_TZ` token in `/etc/php84/php.ini` with `$TZ`
 
 ### `start-ampache` wrapper
 `EXEC_CMD_BIN` points to `/usr/local/etc/docker/bin/start-ampache`, which:
@@ -82,7 +81,7 @@ Two init.d scripts run in numeric order:
 
 ## Volume layout
 
-- `/config` — all user-editable configs (seeded on first run from `template-files/config/`)
+- `/config` — user-editable service configs seeded from packaged `/etc/` files on first start; Ampache’s generated config is stored under `/config/ampache/`.
 - `/data` — MariaDB datadir (`/data/db/mariadb`), logs (`/data/logs/`), media library if mounted
 
 ## Port

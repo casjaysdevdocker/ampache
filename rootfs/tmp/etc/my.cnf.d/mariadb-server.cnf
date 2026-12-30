@@ -48,6 +48,3 @@ slow_query_log_file = /data/logs/mariadb/mariadb-slow.log
 long_query_time = 2
 
 skip-name-resolve
-
-[mariadb]
-plugin_load_add = auth_socket
